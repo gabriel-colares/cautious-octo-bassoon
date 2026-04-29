@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tabela BCD 8421 - GABSOARES</title>
+  <style>
+    :root {
+      --bg: #f4f4f5;
+      --surface: #ffffff;
+      --surface-soft: #fafafa;
+      --text: #111827;
+      --muted: #9ca3af;
+      --line: #d4d4d8;
+      --line-strong: #71717a;
+      --segment-on: #111827;
+      --segment-off: #e5e7eb;
+      --bit-bg: #f3f4f6;
+      --bit-text: #111827;
+      --radius: 4px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+    }
+
+    body {
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    .page {
+      width: 100%;
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    .table-wrap {
+      width: 100%;
+      min-height: calc(100vh - 32px);
+      overflow: auto;
+      background: var(--surface);
+      border: 2px solid var(--line-strong);
+      border-radius: var(--radius);
+    }
+
+    table {
+      width: 100%;
+      min-width: 1040px;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    th, td {
+      border: 1px solid var(--line);
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    thead th {
+      background: var(--surface-soft);
+      color: var(--text);
+      font-weight: 800;
+    }
+
+    thead tr:first-child th {
+      padding: 14px 8px;
+      font-size: 1.08rem;
+      border-bottom: 2px solid var(--line-strong);
+    }
+
+    thead tr:last-child th {
+      padding: 10px 8px;
+      font-size: 1rem;
+    }
+
+    tbody td {
+      height: 94px;
+      padding: 8px;
+      font-size: 1rem;
+    }
+
+    tbody tr:nth-child(even) td {
+      background: #fcfcfc;
+    }
+
+    .group-end { border-right: 2px solid var(--line-strong) !important; }
+    .group-start { border-left: 2px solid var(--line-strong) !important; }
+
+    .bit {
+      display: inline-grid;
+      place-items: center;
+      min-width: 34px;
+      height: 34px;
+      padding: 0 10px;
+      background: var(--bit-bg);
+      color: var(--bit-text);
+      border-radius: 8px;
+      font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      font-size: 0.96rem;
+      font-weight: 800;
+    }
+
+    .seg-value {
+      font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      font-size: 1.04rem;
+      font-weight: 850;
+      color: var(--text);
+    }
+
+    .seg-value.off { color: var(--muted); }
+
+    .display-cell { width: 180px; }
+
+    .display-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .letter-pill {
+      display: inline-grid;
+      place-items: center;
+      min-width: 34px;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      background: var(--text);
+      color: #ffffff;
+      font-weight: 850;
+      font-size: 0.9rem;
+    }
+
+    .seven-seg {
+      position: relative;
+      width: 54px;
+      height: 78px;
+      flex: 0 0 auto;
+    }
+
+    .segment {
+      position: absolute;
+      background: var(--segment-off);
+      border-radius: 999px;
+    }
+
+    .segment.on { background: var(--segment-on); }
+
+    .segment.horizontal {
+      left: 11px;
+      width: 32px;
+      height: 7px;
+    }
+
+    .segment.vertical {
+      width: 7px;
+      height: 30px;
+    }
+
+    .segment.a { top: 0; }
+    .segment.g { top: 35px; }
+    .segment.d { bottom: 0; }
+    .segment.f { top: 7px; left: 5px; }
+    .segment.b { top: 7px; right: 5px; }
+    .segment.e { bottom: 7px; left: 5px; }
+    .segment.c { bottom: 7px; right: 5px; }
+
+    @media (max-width: 760px) {
+      .page { padding: 8px; }
+      .table-wrap { min-height: calc(100vh - 16px); }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="table-wrap">
+      <table aria-label="Tabela BCD 8421 para display de 7 segmentos">
+        <thead>
+          <tr>
+            <th colspan="4" class="group-end">BCD 8421</th>
+            <th rowspan="2" class="group-end display-cell">Display</th>
+            <th colspan="7">Código para 7 segmentos</th>
+          </tr>
+          <tr>
+            <th>A</th>
+            <th>B</th>
+            <th>C</th>
+            <th class="group-end">D</th>
+            <th class="group-start">a</th>
+            <th>b</th>
+            <th>c</th>
+            <th>d</th>
+            <th>e</th>
+            <th>f</th>
+            <th>g</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script>
+    const SEGMENT_ORDER = ["a", "b", "c", "d", "e", "f", "g"];
+
+    // Edite esta lista para alterar as letras, o BCD ou os segmentos.
+    // 1 = segmento ligado | 0 = segmento desligado
+    const rows = [
+      { bcd: "0000", letter: "G", segments: { a: 1, b: 0, c: 1, d: 1, e: 1, f: 1, g: 0 } },
+      { bcd: "0001", letter: "A", segments: { a: 1, b: 1, c: 1, d: 0, e: 1, f: 1, g: 1 } },
+      { bcd: "0010", letter: "B", segments: { a: 0, b: 0, c: 1, d: 1, e: 1, f: 1, g: 1 } },
+      { bcd: "0011", letter: "S", segments: { a: 1, b: 0, c: 1, d: 1, e: 0, f: 1, g: 1 } },
+      { bcd: "0100", letter: "O", segments: { a: 1, b: 1, c: 1, d: 1, e: 1, f: 1, g: 0 } },
+      { bcd: "0101", letter: "A", segments: { a: 1, b: 1, c: 1, d: 0, e: 1, f: 1, g: 1 } },
+      { bcd: "0110", letter: "R", segments: { a: 0, b: 0, c: 0, d: 0, e: 1, f: 0, g: 1 } },
+      { bcd: "0111", letter: "E", segments: { a: 1, b: 0, c: 0, d: 1, e: 1, f: 1, g: 1 } },
+      { bcd: "1000", letter: "S", segments: { a: 1, b: 0, c: 1, d: 1, e: 0, f: 1, g: 1 } },
+    ];
+
+    function createSevenSegment(segments) {
+      const display = document.createElement("div");
+      display.className = "seven-seg";
+      display.setAttribute("aria-hidden", "true");
+
+      for (const segment of SEGMENT_ORDER) {
+        const part = document.createElement("span");
+        const orientation = ["a", "d", "g"].includes(segment) ? "horizontal" : "vertical";
+        part.className = `segment ${orientation} ${segment} ${segments[segment] ? "on" : ""}`;
+        display.appendChild(part);
+      }
+
+      return display;
+    }
+
+    function createBitCell(value, extraClass = "") {
+      const td = document.createElement("td");
+      if (extraClass) td.className = extraClass;
+
+      const bit = document.createElement("span");
+      bit.className = "bit";
+      bit.textContent = value;
+      td.appendChild(bit);
+
+      return td;
+    }
+
+    function createSegmentCell(value, extraClass = "") {
+      const td = document.createElement("td");
+      if (extraClass) td.className = extraClass;
+
+      const span = document.createElement("span");
+      span.className = `seg-value ${value ? "" : "off"}`;
+      span.textContent = value;
+      td.appendChild(span);
+
+      return td;
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("tableBody");
+      tbody.innerHTML = "";
+
+      for (const row of rows) {
+        const tr = document.createElement("tr");
+
+        row.bcd.split("").forEach((bit, index) => {
+          tr.appendChild(createBitCell(bit, index === 3 ? "group-end" : ""));
+        });
+
+        const displayTd = document.createElement("td");
+        displayTd.className = "display-cell group-end";
+
+        const displayBox = document.createElement("div");
+        displayBox.className = "display-box";
+        displayBox.appendChild(createSevenSegment(row.segments));
+
+        const label = document.createElement("span");
+        label.className = "letter-pill";
+        label.textContent = row.letter;
+        displayBox.appendChild(label);
+
+        displayTd.appendChild(displayBox);
+        tr.appendChild(displayTd);
+
+        SEGMENT_ORDER.forEach((segment, index) => {
+          tr.appendChild(createSegmentCell(row.segments[segment], index === 0 ? "group-start" : ""));
+        });
+
+        tbody.appendChild(tr);
+      }
+    }
+
+    renderTable();
+  </script>
+</body>
+</html>
